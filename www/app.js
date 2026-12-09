@@ -300,10 +300,11 @@ async function sync() {
       await db.put(it); cur ? Object.assign(cur, it) : items.push(it); changed = true;
     }
     // 2. envia fotos e produtos alterados neste aparelho
-    const dirty = items.filter(i => i.dirty);
+    const dirty = items.filter(i => i.dirty); let fotoErr = '';
     for (const i of dirty) if (i.imgId && !i.apagado && !uploaded.has(i.imgId)) {
       const b = await db.getImg(i.imgId);
-      if (b) { const { error: e } = await sb.storage.from('fotos').upload(`${user.id}/${i.imgId}.jpg`, b, { contentType: b.type || 'image/jpeg', upsert: true }); if (e) throw e; }
+      // foto com problema não pode travar o envio dos produtos
+      if (b) { const { error: e } = await sb.storage.from('fotos').upload(`${user.id}/${i.imgId}.jpg`, b, { contentType: b.type || 'image/jpeg', upsert: true }); if (e) { console.warn('foto', e); fotoErr = e.message || String(e); continue; } }
       uploaded.add(i.imgId); saveUploaded();
     }
     if (dirty.length) {
@@ -313,10 +314,10 @@ async function sync() {
     }
     saveUploaded();
     if (changed) { render(); cleanImages(); }
-    syncStatus('Sincronizado às ' + hhmm());
+    syncStatus('Sincronizado às ' + hhmm() + (fotoErr ? ' (fotos não enviadas: ' + fotoErr + ')' : ''), !!fotoErr);
   } catch (e) {
     console.warn('sync', e);
-    syncStatus(navigator.onLine ? 'Não consegui sincronizar agora. Tento de novo em instantes.' : 'Sem internet: sincroniza quando voltar', true);
+    syncStatus(navigator.onLine ? 'Erro ao sincronizar: ' + String(e?.message || e).slice(0, 140) : 'Sem internet: sincroniza quando voltar', true);
   }
   syncing = false;
   if (again) { again = false; syncSoon(); }
