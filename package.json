@@ -1,7 +1,7 @@
 {
   "name": "brick-agenda",
   "productName": "Brick Agenda",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Agenda de produtos para comprar e revender",
   "author": "Brick Agenda",
   "main": "electron/main.js",

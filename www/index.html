@@ -26,11 +26,13 @@
       <p class="sub">Cole o link do anúncio, confira a foto e anote compra, proposta e revenda.</p>
     </div>
     <div class="btns">
+      <button type="button" id="bConta">Entrar e sincronizar</button>
       <button type="button" id="bExport">Exportar backup</button>
       <button type="button" id="bImport">Importar</button>
       <input type="file" id="iImport" accept=".json,application/json" hidden>
     </div>
   </div>
+  <p class="sync" id="syncBox"><span id="syncTxt">Só neste aparelho.</span></p>
   <div class="score">
     <div><b id="sLucro">R$ 0</b><span>lucro previsto (na mira + comprados)</span></div>
     <div><b id="sInv">R$ 0</b><span>dinheiro parado em comprados</span></div>
@@ -92,7 +94,28 @@
   <div class="grid" id="grid"></div>
 </div></main>
 </div>
+<div class="dlg" id="dlg" hidden>
+  <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <button type="button" class="ghost sm dlgx" id="dlgClose" aria-label="Fechar">Fechar</button>
+    <h2 id="dlgT">Sincronizar aparelhos</h2>
+    <div id="dlgIn">
+      <p class="hint">Use o mesmo e-mail e senha no PC e no celular. Os produtos aparecem nos dois.</p>
+      <form id="fConta" autocomplete="on">
+        <label>E-mail<input id="lEmail" type="email" autocomplete="email" inputmode="email"></label>
+        <label>Senha<input id="lSenha" type="password" autocomplete="current-password"></label>
+        <p class="err" id="dlgErr" role="status"></p>
+        <div class="dlgbtns"><button type="submit" class="acc">Entrar</button><button type="button" class="ghost" id="bCriar">Criar conta</button></div>
+      </form>
+    </div>
+    <div id="dlgOut" hidden>
+      <p>Conectado como <b id="dlgEmail"></b>.</p>
+      <div class="dlgbtns"><button type="button" class="acc" id="bSyncNow">Sincronizar agora</button><button type="button" class="ghost" id="bLogout">Sair</button></div>
+    </div>
+  </div>
+</div>
 <div class="msg" id="msg" role="status"><span id="msgT"></span><button type="button" id="msgB" hidden>Desfazer</button></div>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

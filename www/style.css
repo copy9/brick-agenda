@@ -88,3 +88,12 @@ header.band{padding-top:max(clamp(20px,3vw,40px),env(safe-area-inset-top))}
 @media(max-width:480px){.linkrow{flex-direction:column}.bar input{max-width:none;width:100%}.top .btns{width:100%}.top .btns button{flex:1}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 @media(max-width:480px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}.tabs button{flex:none}}
+.sync{margin:10px 0 0;font-size:14px;font-weight:600}
+.sync .bad{color:#5a0f00}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.dlgbox{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;width:min(420px,100%);position:relative;display:grid;gap:12px;max-height:100dvh;overflow:auto}
+.dlgbox h2{margin:0;font-size:22px;padding-right:80px}
+.dlgbox form{display:grid;gap:12px;border:0;padding:0;grid-template-columns:minmax(0,1fr)}
+.dlgx{position:absolute;top:14px;right:14px}
+.dlgbtns{display:flex;gap:8px;flex-wrap:wrap}.dlgbtns button{flex:1}
+.err{color:var(--bad);font-size:14px;margin:0;min-height:1em}
