@@ -269,81 +269,106 @@ document.addEventListener('click', e => {
   else if (window.Capacitor?.Plugins?.Browser) { e.preventDefault(); window.Capacitor.Plugins.Browser.open({ url: a.href }); }
 });
 
-/* ---------- sincronização automática entre aparelhos (Supabase, sem login) ---------- */
-// Todos os aparelhos usam o mesmo código de agenda (config.js); o banco só mostra as linhas desse código.
+/* ---------- sincronização entre aparelhos (Supabase) ---------- */
 const CFG = window.BRICK_CONFIG || {};
-let sb = null, syncing = false, again = false, syncT = null;
+let sb = null, user = null, syncing = false, again = false, syncT = null;
 const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-const uploaded = new Set(JSON.parse(LS.get('brick-up2') || '[]'));
-const saveUploaded = () => LS.set('brick-up2', JSON.stringify([...uploaded]));
+const uploaded = new Set(JSON.parse(LS.get('brick-up') || '[]'));
+const saveUploaded = () => LS.set('brick-up', JSON.stringify([...uploaded]));
 const hhmm = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const dataUrl = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); });
 function syncStatus(t, bad) { $('syncTxt').textContent = t; $('syncTxt').classList.toggle('bad', !!bad); }
-function syncSoon() { if (!sb) return; clearTimeout(syncT); syncT = setTimeout(sync, 800); }
+function syncSoon() { if (!user) return; clearTimeout(syncT); syncT = setTimeout(sync, 800); }
 async function sync() {
-  if (!sb) return;
+  if (!sb || !user) return;
   if (syncing) { again = true; return; }
   if (!navigator.onLine) { syncStatus('Sem internet: sincroniza quando voltar', true); return; }
   syncing = true; syncStatus('Sincronizando…');
-  const T = () => sb.from('agenda');
   try {
-    // 1. baixa a lista da nuvem e fica com a versão mais nova de cada produto
-    const { data: rows, error } = await T().select('id,dados,atualizado,apagado').eq('agenda', CFG.agenda);
+    // 1. baixa o que está na nuvem e fica com a versão mais nova de cada produto
+    const { data: rows, error } = await sb.from('produtos').select('id,dados,atualizado,apagado');
     if (error) throw error;
-    let changed = false; const needFoto = [];
+    let changed = false;
     for (const r of rows || []) {
       const cur = items.find(x => x.id === r.id);
       if (cur && (cur.atualizado || 0) >= r.atualizado) { if (cur.atualizado === r.atualizado && cur.dirty) { cur.dirty = 0; await db.put(cur); } continue; }
       const d = r.dados || {};
       const it = { id: r.id, link: String(d.link || ''), nome: String(d.nome || ''), compra: num(d.compra), proposta: num(d.proposta), venda: num(d.venda), status: STL[d.status] ? d.status : 'mira', data: /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : '', nota: String(d.nota || ''), imgId: /^[\w-]{4,40}$/.test(d.imgId || '') ? d.imgId : null, criado: +d.criado || r.atualizado, atualizado: r.atualizado, apagado: !!r.apagado, dirty: 0 };
-      if (it.imgId && !it.apagado && !(await db.getImg(it.imgId))) needFoto.push(it);
+      if (it.imgId && !it.apagado && !(await db.getImg(it.imgId))) {
+        const { data: blob } = await sb.storage.from('fotos').download(`${user.id}/${it.imgId}.jpg`);
+        if (blob) { await db.putImg(it.imgId, blob.type ? blob : new Blob([blob], { type: 'image/jpeg' })); uploaded.add(it.imgId); }
+      }
       await db.put(it); cur ? Object.assign(cur, it) : items.push(it); changed = true;
     }
-    // fotos que faltam neste aparelho
-    for (let k = 0; k < needFoto.length; k += 10) {
-      const part = needFoto.slice(k, k + 10);
-      const { data: fs, error: e } = await T().select('id,foto').eq('agenda', CFG.agenda).in('id', part.map(x => x.id));
-      if (e) throw e;
-      for (const f of fs || []) {
-        const it = part.find(x => x.id === f.id), m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(f.foto || '');
-        if (it && m) { await db.putImg(it.imgId, b64ToBlob(m[2], m[1])); uploaded.add(it.imgId); }
-      }
+    // 2. envia fotos e produtos alterados neste aparelho
+    const dirty = items.filter(i => i.dirty); let fotoErr = '';
+    for (const i of dirty) if (i.imgId && !i.apagado && !uploaded.has(i.imgId)) {
+      const b = await db.getImg(i.imgId);
+      // foto com problema não pode travar o envio dos produtos
+      if (b) { const { error: e } = await sb.storage.from('fotos').upload(`${user.id}/${i.imgId}.jpg`, b, { contentType: b.type || 'image/jpeg', upsert: true }); if (e) { console.warn('foto', e); fotoErr = e.message || String(e); continue; } }
+      uploaded.add(i.imgId); saveUploaded();
     }
-    // 2. envia o que mudou neste aparelho
-    const dirty = items.filter(i => i.dirty);
     if (dirty.length) {
-      const up = dirty.map(({ dirty: _, apagado, ...d }) => ({ agenda: CFG.agenda, id: d.id, dados: d, atualizado: d.atualizado, apagado: !!apagado }));
-      for (let k = 0; k < up.length; k += 100) { const { error: e } = await T().upsert(up.slice(k, k + 100), { onConflict: 'agenda,id' }); if (e) throw e; }
+      const up = dirty.map(({ dirty: _, apagado, ...d }) => ({ id: d.id, dados: d, atualizado: d.atualizado, apagado: !!apagado }));
+      const { error: e } = await sb.from('produtos').upsert(up, { onConflict: 'user_id,id' }); if (e) throw e;
       for (const i of dirty) { i.dirty = 0; await db.put(i); }
-    }
-    for (const i of items) if (i.imgId && !i.apagado && !uploaded.has(i.imgId)) {
-      const b = await db.getImg(i.imgId); if (!b) continue;
-      const { error: e } = await T().update({ foto: await dataUrl(b) }).eq('agenda', CFG.agenda).eq('id', i.id); if (e) throw e;
-      uploaded.add(i.imgId);
     }
     saveUploaded();
     if (changed) { render(); cleanImages(); }
-    syncStatus('Sincronizado às ' + hhmm());
+    syncStatus('Sincronizado às ' + hhmm() + (fotoErr ? ' (fotos não enviadas: ' + fotoErr + ')' : ''), !!fotoErr);
   } catch (e) {
-    console.warn('sync', e); saveUploaded();
+    console.warn('sync', e);
     syncStatus(navigator.onLine ? 'Erro ao sincronizar: ' + String(e?.message || e).slice(0, 140) : 'Sem internet: sincroniza quando voltar', true);
   }
   syncing = false;
   if (again) { again = false; syncSoon(); }
 }
-async function initSync() {
-  if (!CFG.supabaseUrl || !CFG.supabaseKey || !CFG.agenda || !window.supabase) { $('syncBox').hidden = true; return; }
-  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { 'x-agenda': CFG.agenda } } });
-  if (LS.get('brick-agenda-id') !== CFG.agenda) { // primeira vez: manda tudo o que já existe neste aparelho
+async function onUser(u) {
+  user = u || null;
+  $('bConta').textContent = user ? 'Conta' : 'Entrar e sincronizar';
+  if (!user) { syncStatus('Só neste aparelho. Entre para sincronizar com os outros.'); return; }
+  if (LS.get('brick-uid') !== user.id) { // primeira vez nesta conta: manda tudo o que já existe aqui
     for (const i of items) { i.dirty = 1; await db.put(i); }
-    uploaded.clear(); saveUploaded(); LS.set('brick-agenda-id', CFG.agenda);
+    uploaded.clear(); saveUploaded(); LS.set('brick-uid', user.id);
   }
   sync();
-  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 30000);
+}
+function initSync() {
+  if (!CFG.supabaseUrl || !CFG.supabaseKey || !window.supabase) { $('syncBox').hidden = true; $('bConta').hidden = true; return; }
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  sb.auth.getSession().then(({ data }) => onUser(data.session?.user));
+  sb.auth.onAuthStateChange((ev, ses) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') { if ((ses?.user?.id || null) !== (user?.id || null)) onUser(ses?.user); } });
+  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
   window.addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
-  $('syncTxt').onclick = sync;
 }
+// janela de login
+function openConta() {
+  $('dlg').hidden = false; $('dlgErr').textContent = '';
+  $('dlgIn').hidden = !!user; $('dlgOut').hidden = !user;
+  if (user) $('dlgEmail').textContent = user.email || ''; else $('lEmail').focus();
+}
+$('bConta').onclick = openConta;
+$('dlgClose').onclick = () => { $('dlg').hidden = true; };
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('dlg').hidden = true; });
+async function auth(criar) {
+  const email = $('lEmail').value.trim(), password = $('lSenha').value;
+  if (!email || password.length < 6) { $('dlgErr').textContent = 'Digite o e-mail e uma senha com pelo menos 6 caracteres.'; return; }
+  $('dlgErr').textContent = 'Aguarde…';
+  try {
+    const r = criar ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+    if (r.error) throw r.error;
+    if (criar && !r.data.session) { $('dlgErr').textContent = 'Conta criada. Abra o e-mail de confirmação que chegou, clique no link e depois volte aqui e toque em Entrar.'; return; }
+    $('lSenha').value = ''; $('dlg').hidden = true; toast('Conectado. Sincronizando…');
+  } catch (e) {
+    const m = String(e.message || '');
+    $('dlgErr').textContent = /invalid login/i.test(m) ? 'E-mail ou senha incorretos.' : /not confirmed/i.test(m) ? 'Confirme o e-mail primeiro (veja sua caixa de entrada).' : /already registered/i.test(m) ? 'Esse e-mail já tem conta. Toque em Entrar.' : (!navigator.onLine || /fetch|network/i.test(m)) ? 'Sem conexão com o servidor. Confira a internet.' : 'Não deu certo: ' + m;
+  }
+}
+$('fConta').addEventListener('submit', e => { e.preventDefault(); auth(false); });
+$('bCriar').onclick = () => auth(true);
+$('bLogout').onclick = async () => { await sb.auth.signOut().catch(() => {}); $('dlg').hidden = true; toast('Você saiu. A agenda continua salva neste aparelho.'); };
+$('bSyncNow').onclick = () => { $('dlg').hidden = true; sync(); };
 
 /* ---------- link vindo do botão Compartilhar do Android ---------- */
 let lastShared = '';
