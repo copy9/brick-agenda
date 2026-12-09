@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis --x64",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
     "android:sync": "cap sync android",
     "android:apk": "cap sync android && cd android && ./gradlew assembleDebug"
   },
