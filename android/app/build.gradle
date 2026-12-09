@@ -23,6 +23,14 @@ android {
         }
     }
     signingConfigs {
+        // Chave de desenvolvimento fixa (senha padrão "android", não é segredo) para que
+        // cada APK novo instale por cima do anterior sem apagar a agenda
+        debug {
+            storeFile file("brick-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
         release {
             // Chave fixa (vem dos segredos do GitHub) para que as atualizações instalem por cima sem perder dados
             if (System.getenv("KEYSTORE_FILE")) {
