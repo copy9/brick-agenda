@@ -1,0 +1,35 @@
+{
+  "name": "brick-agenda",
+  "productName": "Brick Agenda",
+  "version": "1.0.0",
+  "description": "Agenda de produtos para comprar e revender",
+  "author": "Brick Agenda",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64",
+    "android:sync": "cap sync android",
+    "android:apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/core": "9.1.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.brickagenda.app",
+    "productName": "Brick Agenda",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["electron/**", "www/**", "package.json"],
+    "win": { "icon": "build/icon.png", "target": ["nsis"], "artifactName": "BrickAgenda-Setup-${version}.exe" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Brick Agenda" }
+  }
+}

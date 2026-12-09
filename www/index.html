@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src *; script-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brick Agenda</title>
+<meta name="description" content="Agenda de produtos para comprar e revender">
+<meta name="theme-color" content="#ff5a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brick Agenda">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Brick Agenda</h1>
+      <p class="sub">Cole o link do anúncio, confira a foto e anote compra, proposta e revenda.</p>
+    </div>
+    <div class="btns">
+      <button type="button" id="bExport">Exportar backup</button>
+      <button type="button" id="bImport">Importar</button>
+      <input type="file" id="iImport" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <div class="score">
+    <div><b id="sLucro">R$ 0</b><span>lucro previsto (na mira + comprados)</span></div>
+    <div><b id="sInv">R$ 0</b><span>dinheiro parado em comprados</span></div>
+    <div><b id="sReal">R$ 0</b><span>lucro já realizado</span></div>
+    <div><b id="sQtd">0</b><span>produtos na agenda</span></div>
+  </div>
+</div></header>
+
+<section class="band" style="padding-bottom:8px">
+<form id="f" autocomplete="off">
+  <h2 id="fTitle">Adicionar produto</h2>
+  <div class="fields">
+    <label for="iLink">Link do anúncio (Marketplace ou OLX)</label>
+    <div class="linkrow">
+      <input id="iLink" type="url" inputmode="url" placeholder="https://www.olx.com.br/..." aria-label="Link do anúncio">
+      <button type="button" class="ghost" id="bBuscar">Buscar dados</button>
+    </div>
+    <p class="hint" id="buscaMsg" role="status"></p>
+    <label>Nome do produto
+      <input id="iNome" placeholder="Ex.: iPhone 11 64GB preto" required>
+    </label>
+    <div class="row3">
+      <label>Valor de compra (R$)<input id="iCompra" inputmode="decimal" placeholder="Preço do anúncio"></label>
+      <label>Proposta (R$)<input id="iProp" inputmode="decimal" placeholder="Seu lance"></label>
+      <label>Valor de revenda (R$)<input id="iVenda" inputmode="decimal" placeholder="0,00"></label>
+    </div>
+    <div class="row2">
+      <label>Status
+        <select id="iStatus"><option value="mira">Na mira</option><option value="comprado">Comprado</option><option value="vendido">Vendido</option></select>
+      </label>
+      <label>Data combinada<input id="iData" type="date"></label>
+    </div>
+    <label>Observações<textarea id="iNota" placeholder="Ex.: buscar sábado no centro, vendedor aceita R$ 50 a menos"></textarea></label>
+  </div>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Foto do produto: colar, arrastar ou escolher">
+    <div id="dropTxt"><strong>Foto do produto</strong>Vem sozinha pelo link quando o site deixa. Se não vier, copie a imagem e aperte Ctrl+V aqui, arraste o arquivo ou toque para escolher da galeria.</div>
+    <input id="iFile" type="file" accept="image/*" hidden>
+  </div>
+  <div class="live">
+    <div>Lucro previsto: <span class="big" id="lLucro">R$ 0,00</span> <span class="hint" id="lMarg"></span><div class="hint" id="lProp"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="ghost" id="bCancel" hidden>Cancelar edição</button>
+      <button type="submit" class="acc" id="bSave">Salvar na agenda</button>
+    </div>
+  </div>
+</form>
+</section>
+
+<main class="band"><div class="wrap">
+  <div class="bar">
+    <div class="tabs" id="tabs">
+      <button type="button" data-f="todos" aria-pressed="true">Todos</button>
+      <button type="button" data-f="mira" aria-pressed="false">Na mira</button>
+      <button type="button" data-f="comprado" aria-pressed="false">Comprados</button>
+      <button type="button" data-f="vendido" aria-pressed="false">Vendidos</button>
+    </div>
+    <input id="q" type="search" placeholder="Buscar produto" aria-label="Buscar produto">
+  </div>
+  <div class="grid" id="grid"></div>
+</div></main>
+</div>
+<div class="msg" id="msg" role="status"><span id="msgT"></span><button type="button" id="msgB" hidden>Desfazer</button></div>
+<script src="app.js"></script>
+</body>
+</html>

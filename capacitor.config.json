@@ -1,0 +1,7 @@
+{
+  "appId": "com.brickagenda.app",
+  "appName": "Brick Agenda",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": false } }
+}
